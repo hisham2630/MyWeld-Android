@@ -217,11 +217,13 @@ private fun PresetCard(
             ) {
                 ParamLabel("P1", preset.p1Ms)
                 ParamLabel("T", preset.tMs)
-                ParamLabel("P2", preset.p2Ms)
+                if (preset.tMs > 0f) {
+                    ParamLabel("P2", preset.p2Ms)
+                }
             }
 
-            // Show P3/P4 row only when they are active (> 0)
-            if (preset.p3Ms > 0f || preset.p4Ms > 0f) {
+            // P3/P4 only in multi-pulse (T on)
+            if (preset.tMs > 0f && (preset.p3Ms > 0f || preset.p4Ms > 0f)) {
                 Spacer(modifier = Modifier.height(2.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -315,19 +317,20 @@ private fun EditPresetDialog(
                     },
                 )
 
-                // P2 slider — 0 = disabled, active range = PULSE_MIN..PULSE_MAX
-                ParamSlider(
-                    label    = "P2 (Pulse 2)",
-                    value    = state.p2Ms,
-                    min      = 0f,
-                    max      = WeldParams.PULSE_MAX,
-                    unit     = "ms",
-                    onChange = { raw ->
-                        val clamped = if (raw < WeldParams.PULSE_MIN) 0f
-                                      else raw.coerceIn(WeldParams.PULSE_MIN, WeldParams.PULSE_MAX)
-                        onP2Change(clamped)
-                    },
-                )
+                AnimatedVisibility(visible = state.tMs > 0f) {
+                    ParamSlider(
+                        label    = "P2 (Pulse 2)",
+                        value    = state.p2Ms,
+                        min      = 0f,
+                        max      = WeldParams.PULSE_MAX,
+                        unit     = "ms",
+                        onChange = { raw ->
+                            val clamped = if (raw < WeldParams.PULSE_MIN) 0f
+                                          else raw.coerceIn(WeldParams.PULSE_MIN, WeldParams.PULSE_MAX)
+                            onP2Change(clamped)
+                        },
+                    )
+                }
 
                 // P3 slider — only visible when T > 0 (multi-pulse mode)
                 AnimatedVisibility(visible = state.tMs > 0f) {
@@ -407,14 +410,15 @@ private fun ParamSlider(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text(
-                text  = "%.1f $unit".format(value),
+                text  = if (value == value.toLong().toFloat()) "%.0f $unit".format(value)
+                        else "%.1f $unit".format(value),
                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
                 color = MaterialTheme.colorScheme.primary,
             )
         }
         Slider(
             value         = value,
-            onValueChange = { onChange((it * 10).toInt() / 10f) }, // snap to 0.1 steps
+            onValueChange = { onChange(kotlin.math.round(it).toFloat()) }, // 1ms steps
             valueRange    = min..max,
             modifier      = Modifier.fillMaxWidth(),
             colors = SliderDefaults.colors(

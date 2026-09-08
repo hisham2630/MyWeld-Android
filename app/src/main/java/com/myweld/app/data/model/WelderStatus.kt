@@ -69,6 +69,16 @@ data class WelderStatus(
     /** Configured max supercap voltage in Volts */
     val maxSupercapVoltage: Float get() = maxSupercapMv / 1000f
 
+    /**
+     * Charge 0–100 as voltage / max, matching the welder LCD.
+     * (BLE used to report a 4.7–5.7 V window, which read ~10% low.)
+     */
+    val fillPercent: Int
+        get() {
+            if (maxSupercapMv <= 0) return chargePercent.coerceIn(0, 100)
+            return ((supercapVoltageMv * 100L) / maxSupercapMv).toInt().coerceIn(0, 100)
+        }
+
     /** Formatted max supercap voltage string (e.g. "5.70 V") */
     val maxSupercapVoltageFormatted: String get() = "${"%,.2f".format(maxSupercapVoltage)} V"
 }

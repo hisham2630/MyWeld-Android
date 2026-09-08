@@ -130,52 +130,75 @@ class DashboardViewModel(
 
     // ── Param adjustments ─────────────────────────────────────────────────────
 
-    fun adjustP1(delta: Float) {
+    fun setP1(value: Float) {
         if (paramsLocked.value) return
         val current = status.value
-        val newVal = (current.p1Ms + delta).coerceIn(WeldParams.PULSE_MIN, WeldParams.PULSE_MAX)
+        val newVal = WeldParams.clampPulse(value, allowOff = false)
+        if (kotlin.math.abs(newVal - current.p1Ms) < 0.01f) return
         sendParamUpdate(current.copy(p1Ms = newVal))
     }
 
-    fun adjustT(delta: Float) {
+    fun setT(value: Float) {
         if (paramsLocked.value) return
         val current = status.value
-        // T=0 means single-pulse (disabled). Going up from 0 snaps to PAUSE_MIN.
-        val raw = current.tMs + delta
-        val newVal = if (raw <= 0f) 0f else raw.coerceIn(WeldParams.PAUSE_MIN, WeldParams.PAUSE_MAX)
+        val newVal = WeldParams.clampPause(value)
+        if (kotlin.math.abs(newVal - current.tMs) < 0.01f) return
         sendParamUpdate(current.copy(tMs = newVal))
     }
 
-    fun adjustP2(delta: Float) {
+    fun setP2(value: Float) {
         if (paramsLocked.value) return
         val current = status.value
-        // P2=0 means disabled. Going up from 0 snaps to PULSE_MIN.
-        val raw = current.p2Ms + delta
-        val newVal = if (raw <= 0f) 0f else raw.coerceIn(WeldParams.PULSE_MIN, WeldParams.PULSE_MAX)
+        val newVal = WeldParams.clampPulse(value, allowOff = true)
+        if (kotlin.math.abs(newVal - current.p2Ms) < 0.01f) return
         sendParamUpdate(current.copy(p2Ms = newVal))
     }
 
-    fun adjustP3(delta: Float) {
+    fun setP3(value: Float) {
         if (paramsLocked.value) return
         val current = status.value
-        val raw = current.p3Ms + delta
-        val newVal = if (raw <= 0f) 0f else raw.coerceIn(WeldParams.PULSE_MIN, WeldParams.PULSE_MAX)
+        val newVal = WeldParams.clampPulse(value, allowOff = true)
+        if (kotlin.math.abs(newVal - current.p3Ms) < 0.01f) return
         sendParamUpdate(current.copy(p3Ms = newVal))
     }
 
-    fun adjustP4(delta: Float) {
+    fun setP4(value: Float) {
         if (paramsLocked.value) return
         val current = status.value
-        val raw = current.p4Ms + delta
-        val newVal = if (raw <= 0f) 0f else raw.coerceIn(WeldParams.PULSE_MIN, WeldParams.PULSE_MAX)
+        val newVal = WeldParams.clampPulse(value, allowOff = true)
+        if (kotlin.math.abs(newVal - current.p4Ms) < 0.01f) return
         sendParamUpdate(current.copy(p4Ms = newVal))
     }
 
-    fun adjustS(delta: Float) {
-        // S delay is a device-level preference, NOT per-preset — always editable
+    fun setS(value: Float) {
         val current = status.value
-        val newVal = (current.sSeconds + delta).coerceIn(WeldParams.S_MIN, WeldParams.S_MAX)
+        val newVal = WeldParams.clampDelay(value)
+        if (kotlin.math.abs(newVal - current.sSeconds) < 0.01f) return
         sendParamUpdate(current.copy(sSeconds = newVal))
+    }
+
+    fun adjustP1(delta: Float) {
+        setP1(WeldParams.nudge(status.value.p1Ms, delta, WeldParams.PULSE_MIN, WeldParams.PULSE_MAX, false))
+    }
+
+    fun adjustT(delta: Float) {
+        setT(WeldParams.nudge(status.value.tMs, delta, WeldParams.PAUSE_MIN, WeldParams.PAUSE_MAX, true))
+    }
+
+    fun adjustP2(delta: Float) {
+        setP2(WeldParams.nudge(status.value.p2Ms, delta, WeldParams.PULSE_MIN, WeldParams.PULSE_MAX, true))
+    }
+
+    fun adjustP3(delta: Float) {
+        setP3(WeldParams.nudge(status.value.p3Ms, delta, WeldParams.PULSE_MIN, WeldParams.PULSE_MAX, true))
+    }
+
+    fun adjustP4(delta: Float) {
+        setP4(WeldParams.nudge(status.value.p4Ms, delta, WeldParams.PULSE_MIN, WeldParams.PULSE_MAX, true))
+    }
+
+    fun adjustS(delta: Float) {
+        setS(WeldParams.nudge(status.value.sSeconds, delta, WeldParams.S_MIN, WeldParams.S_MAX, false))
     }
 
     fun toggleMode() {

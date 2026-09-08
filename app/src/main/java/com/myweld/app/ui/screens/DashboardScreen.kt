@@ -138,7 +138,8 @@ fun DashboardScreen(
         // ── Voltage bar ───────────────────────────────────────────────────────
         VoltageBar(
             voltageMv = status.supercapVoltageMv,
-            chargePercent = status.chargePercent,
+            chargePercent = status.fillPercent,
+            maxVoltageMv = status.maxSupercapMv,
         )
 
         Spacer(modifier = Modifier.height(12.dp))
@@ -276,9 +277,14 @@ fun DashboardScreen(
                                                 color = if (isActive) MaterialTheme.colorScheme.primary
                                                     else MaterialTheme.colorScheme.onSurface,
                                             )
-                                            // Show P1/P2 summary
                                             Text(
-                                                text = "P1=${preset.p1Ms.toInt()}ms  P2=${preset.p2Ms.toInt()}ms",
+                                                text = buildString {
+                                                    append("P1=${preset.p1Ms.toInt()}ms")
+                                                    append("  T=${WeldParams.formatMs(preset.tMs)}")
+                                                    if (preset.tMs > 0f) {
+                                                        append("  P2=${WeldParams.formatMs(preset.p2Ms)}")
+                                                    }
+                                                },
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             )
@@ -389,78 +395,86 @@ fun DashboardScreen(
             }
         }
 
-        // ── Parameter cards P1, T, P2 ─────────────────────────────────────────
+        // ── Parameter cards: P1 / T / P2 ────────────────────────────────────
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             ParamCard(
                 label = "P1",
                 value = status.p1Ms,
                 unit = "ms",
-                step = WeldParams.PULSE_STEP,
-                onIncrement = { viewModel.adjustP1(WeldParams.PULSE_STEP) },
-                onDecrement = { viewModel.adjustP1(-WeldParams.PULSE_STEP) },
+                values = WeldParams.pulseValues(),
+                onValueChange = { viewModel.setP1(it) },
                 enabled = !paramsLocked,
+                format = WeldParams::formatMs,
+                clamp = { WeldParams.clampPulse(it, allowOff = false) },
                 modifier = Modifier.weight(1f),
             )
             ParamCard(
                 label = "T",
                 value = status.tMs,
                 unit = "ms",
-                step = WeldParams.PAUSE_STEP,
-                onIncrement = { viewModel.adjustT(WeldParams.PAUSE_STEP) },
-                onDecrement = { viewModel.adjustT(-WeldParams.PAUSE_STEP) },
+                values = WeldParams.pauseValues(),
+                onValueChange = { viewModel.setT(it) },
                 enabled = !paramsLocked,
+                format = WeldParams::formatMs,
+                allowOff = true,
+                clamp = WeldParams::clampPause,
                 modifier = Modifier.weight(1f),
             )
-            ParamCard(
-                label = "P2",
-                value = status.p2Ms,
-                unit = "ms",
-                step = WeldParams.PULSE_STEP,
-                onIncrement = { viewModel.adjustP2(WeldParams.PULSE_STEP) },
-                onDecrement = { viewModel.adjustP2(-WeldParams.PULSE_STEP) },
-                enabled = !paramsLocked,
-                modifier = Modifier.weight(1f),
-            )
+            if (status.tMs > 0f) {
+                ParamCard(
+                    label = "P2",
+                    value = status.p2Ms,
+                    unit = "ms",
+                    values = WeldParams.pulseValues(allowOff = true),
+                    onValueChange = { viewModel.setP2(it) },
+                    enabled = !paramsLocked,
+                    format = WeldParams::formatMs,
+                    allowOff = true,
+                    clamp = { WeldParams.clampPulse(it, allowOff = true) },
+                    modifier = Modifier.weight(1f),
+                )
+            }
         }
 
-        // ── P3 / P4 cards — progressive unlock ───────────────────────────────
-        // Only visible when T > 0 (multi-pulse mode is active).
-        // P3 appears first (at 0 = disabled). P4 unlocks only when P3 > 0.
+        // ── P3 / P4 — progressive unlock when T > 0 ────────────────────────────
         AnimatedVisibility(visible = status.tMs > 0f) {
-            Column {
-                Spacer(modifier = Modifier.height(10.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                ParamCard(
+                    label = "P3",
+                    value = status.p3Ms,
+                    unit = "ms",
+                    values = WeldParams.pulseValues(allowOff = true),
+                    onValueChange = { viewModel.setP3(it) },
+                    enabled = !paramsLocked,
+                    format = WeldParams::formatMs,
+                    allowOff = true,
+                    clamp = { WeldParams.clampPulse(it, allowOff = true) },
+                    modifier = Modifier.weight(1f),
+                )
+                AnimatedVisibility(
+                    visible = status.p3Ms > 0f,
+                    modifier = Modifier.weight(1f),
                 ) {
                     ParamCard(
-                        label = "P3",
-                        value = status.p3Ms,
+                        label = "P4",
+                        value = status.p4Ms,
                         unit = "ms",
-                        step = WeldParams.PULSE_STEP,
-                        onIncrement = { viewModel.adjustP3(WeldParams.PULSE_STEP) },
-                        onDecrement = { viewModel.adjustP3(-WeldParams.PULSE_STEP) },
+                        values = WeldParams.pulseValues(allowOff = true),
+                        onValueChange = { viewModel.setP4(it) },
                         enabled = !paramsLocked,
-                        modifier = Modifier.weight(1f),
+                        format = WeldParams::formatMs,
+                        allowOff = true,
+                        clamp = { WeldParams.clampPulse(it, allowOff = true) },
+                        modifier = Modifier.fillMaxWidth(),
                     )
-                    AnimatedVisibility(
-                        visible = status.p3Ms > 0f,
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        ParamCard(
-                            label = "P4",
-                            value = status.p4Ms,
-                            unit = "ms",
-                            step = WeldParams.PULSE_STEP,
-                            onIncrement = { viewModel.adjustP4(WeldParams.PULSE_STEP) },
-                            onDecrement = { viewModel.adjustP4(-WeldParams.PULSE_STEP) },
-                            enabled = !paramsLocked,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
                 }
             }
         }
@@ -468,15 +482,20 @@ fun DashboardScreen(
         // ── S card (AUTO mode only) ───────────────────────────────────────────
         AnimatedVisibility(visible = status.autoMode) {
             Column {
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(8.dp))
                 ParamCard(
                     label = "S (Contact Delay)",
                     value = status.sSeconds,
                     unit = "s",
-                    step = WeldParams.S_STEP,
-                    onIncrement = { viewModel.adjustS(WeldParams.S_STEP) },
-                    onDecrement = { viewModel.adjustS(-WeldParams.S_STEP) },
-                    enabled = true,  // S delay is a user preference, always editable
+                    values = WeldParams.delayValues(),
+                    onValueChange = { viewModel.setS(it) },
+                    enabled = true,
+                    format = WeldParams::formatSeconds,
+                    minActive = WeldParams.S_MIN,
+                    max = WeldParams.S_MAX,
+                    allowOff = false,
+                    decimal = true,
+                    clamp = WeldParams::clampDelay,
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
