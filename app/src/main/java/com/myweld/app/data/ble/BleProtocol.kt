@@ -44,6 +44,8 @@ object BleProtocol {
     const val CMD_AUTH: Byte = 0x06
     const val CMD_CHANGE_PIN: Byte = 0x07
     const val CMD_REBOOT: Byte = 0x08
+    const val CMD_CONTINUOUS_PULSE: Byte = 0x09  // debug: [enable 0|1]
+    const val CMD_MOSFET_HOLD: Byte = 0x0A       // debug: [enable 0|1]
 
     // Error codes
     const val ERR_INVALID_RANGE = 0x01
@@ -352,6 +354,24 @@ object BleProtocol {
             putShort(referenceMv.toShort())
         }
         return buildPacket(TYPE_CMD, payload.array())
+    }
+
+    /**
+     * Encode CMD packet — Continuous Pulse (debug diagnosis).
+     * @param enable true to start repeating the configured pulse sequence
+     */
+    fun encodeCmdContinuousPulse(enable: Boolean): ByteArray {
+        val payload = byteArrayOf(CMD_CONTINUOUS_PULSE, if (enable) 1 else 0)
+        return buildPacket(TYPE_CMD, payload)
+    }
+
+    /**
+     * Encode CMD packet — MOSFET Driver Hold (debug diagnosis).
+     * @param enable true to latch the MOSFET driver GPIO HIGH
+     */
+    fun encodeCmdMosfetHold(enable: Boolean): ByteArray {
+        val payload = byteArrayOf(CMD_MOSFET_HOLD, if (enable) 1 else 0)
+        return buildPacket(TYPE_CMD, payload)
     }
 
     /**

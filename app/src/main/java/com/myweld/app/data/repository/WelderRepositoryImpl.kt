@@ -31,6 +31,8 @@ class WelderRepositoryImpl(
     override fun rebootDevice() = bleManager.rebootDevice()
     override fun resetWeldCounter(target: Int) = bleManager.resetWeldCounter(target)
     override fun calibrateAdc(channel: Int, referenceMv: Int) = bleManager.calibrateAdc(channel, referenceMv)
+    override fun setContinuousPulse(enable: Boolean) = bleManager.setContinuousPulse(enable)
+    override fun setMosfetHold(enable: Boolean) = bleManager.setMosfetHold(enable)
     override fun requestVersion() = bleManager.requestVersion()
     override fun requestParams() = bleManager.requestParams()
     override fun requestPresetList() = bleManager.requestPresetList()

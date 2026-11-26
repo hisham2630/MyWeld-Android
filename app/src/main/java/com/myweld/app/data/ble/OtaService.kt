@@ -26,6 +26,8 @@ class OtaService(private val bleManager: MyWeldBleManager) {
         private const val TAG = "OtaService"
         private const val CHUNK_SIZE = BleProtocol.OTA_CHUNK_SIZE
         private const val ACK_WINDOW = BleProtocol.OTA_ACK_WINDOW
+        /** BEGIN can wait on background esp_ota_begin(); keep generous vs chunk ACKs. */
+        private const val BEGIN_ACK_TIMEOUT_MS = 30_000L
         private const val ACK_TIMEOUT_MS = 10_000L
         private const val MAX_RETRIES = 3
     }
@@ -119,8 +121,27 @@ class OtaService(private val bleManager: MyWeldBleManager) {
         updateProgress(OtaState.SENDING_BEGIN)
         Log.i(TAG, "Sending OTA_BEGIN (size=$totalSize, version=$fwMajor.$fwMinor.$fwPatch)")
 
+        // Clear any leftover firmware OTA session from a previous failed attempt
+        // (that is what causes intermittent "Device busy").
+        try {
+            bleManager.sendOtaPacket(BleProtocol.encodeOtaAbort())
+            delay(300)
+        } catch (e: Exception) {
+            Log.w(TAG, "Pre-OTA abort failed (ok if idle)", e)
+        }
+
         val beginPacket = BleProtocol.encodeOtaBegin(totalSize, sha256, fwMajor, fwMinor, fwPatch, hwCompatId)
-        val beginAck = sendAndWaitForAck(beginPacket)
+        var beginAck = sendAndWaitForAck(beginPacket, BEGIN_ACK_TIMEOUT_MS)
+
+        // One retry on BUSY / no response — device may still have been cleaning up
+        if (beginAck == null || beginAck.status == BleProtocol.OTA_STATUS_BUSY) {
+            Log.w(TAG, "OTA_BEGIN busy/timeout — abort + retry once")
+            try {
+                bleManager.sendOtaPacket(BleProtocol.encodeOtaAbort())
+                delay(500)
+            } catch (_: Exception) { }
+            beginAck = sendAndWaitForAck(beginPacket, BEGIN_ACK_TIMEOUT_MS)
+        }
 
         if (beginAck == null || !beginAck.isOk) {
             val err = beginAck?.let { otaStatusMessage(it.status) } ?: "No response from device"
@@ -226,10 +247,10 @@ class OtaService(private val bleManager: MyWeldBleManager) {
     // Helpers
     // ========================================================================
 
-    private suspend fun sendAndWaitForAck(packet: ByteArray): OtaAckResult? {
+    private suspend fun sendAndWaitForAck(packet: ByteArray, timeoutMs: Long = ACK_TIMEOUT_MS): OtaAckResult? {
         val ackDeferred = bleManager.expectOtaAck()
         bleManager.sendOtaPacket(packet)
-        return withTimeoutOrNull(ACK_TIMEOUT_MS) {
+        return withTimeoutOrNull(timeoutMs) {
             ackDeferred.await()
         }
     }

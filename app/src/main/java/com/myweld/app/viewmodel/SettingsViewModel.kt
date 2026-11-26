@@ -3,11 +3,15 @@ package com.myweld.app.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.myweld.app.BuildConfig
+import com.myweld.app.data.ble.BleConnectionState
 import com.myweld.app.data.ble.MyWeldBleManager
 import com.myweld.app.data.model.WeldParams
 import com.myweld.app.data.repository.DeviceRepository
 import com.myweld.app.data.repository.WelderRepository
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -22,6 +26,15 @@ class SettingsViewModel(
         viewModelScope.launch {
             deviceRepository.autoReconnect.collect { enabled ->
                 bleManager.autoReconnectEnabled = enabled
+            }
+        }
+        // Firmware auto-stops diag modes on disconnect — mirror that in UI state
+        viewModelScope.launch {
+            welderRepository.connectionState.collect { state ->
+                if (state !is BleConnectionState.Connected) {
+                    _continuousPulseEnabled.value = false
+                    _mosfetHoldEnabled.value = false
+                }
             }
         }
     }
@@ -46,6 +59,13 @@ class SettingsViewModel(
         SharingStarted.WhileSubscribed(5000),
         emptyList(),
     )
+
+    // ── Debug diagnosis toggles (local UI state; firmware is source of truth) ──
+    private val _continuousPulseEnabled = MutableStateFlow(false)
+    val continuousPulseEnabled: StateFlow<Boolean> = _continuousPulseEnabled.asStateFlow()
+
+    private val _mosfetHoldEnabled = MutableStateFlow(false)
+    val mosfetHoldEnabled: StateFlow<Boolean> = _mosfetHoldEnabled.asStateFlow()
 
     fun setDarkMode(dark: Boolean) {
         viewModelScope.launch { deviceRepository.setDarkMode(dark) }
@@ -154,6 +174,34 @@ class SettingsViewModel(
     fun setMaxSupercapVoltage(volts: Float) {
         val clamped = volts.coerceIn(4.0f, 12.0f)
         calibrateAdc(2, clamped)
+    }
+
+    // ── Debug diagnosis controls ─────────────────────────────────────────────
+
+    /**
+     * Continuously repeat the configured P1/T/P2/P3/P4 pulse sequence.
+     * Mutually exclusive with MOSFET hold. Debug builds only.
+     */
+    fun setContinuousPulse(enable: Boolean) {
+        if (!BuildConfig.DEBUG) return
+        if (enable) {
+            _mosfetHoldEnabled.value = false
+        }
+        _continuousPulseEnabled.value = enable
+        welderRepository.setContinuousPulse(enable)
+    }
+
+    /**
+     * Hold MOSFET driver GPIO (PIN_OUTPUT) HIGH for hardware diagnosis.
+     * Mutually exclusive with continuous pulse. Debug builds only.
+     */
+    fun setMosfetHold(enable: Boolean) {
+        if (!BuildConfig.DEBUG) return
+        if (enable) {
+            _continuousPulseEnabled.value = false
+        }
+        _mosfetHoldEnabled.value = enable
+        welderRepository.setMosfetHold(enable)
     }
 
     fun disconnect() {

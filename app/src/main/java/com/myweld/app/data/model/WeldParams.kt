@@ -21,7 +21,7 @@ data class WeldParams(
     val bleName: String = "MyWeld",
 ) {
     companion object {
-        const val PULSE_MIN = 5.0f
+        const val PULSE_MIN = 1.0f
         const val PULSE_MAX = 50.0f
         const val PULSE_STEP = 1.0f
 

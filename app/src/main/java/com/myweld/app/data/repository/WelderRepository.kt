@@ -31,6 +31,8 @@ interface WelderRepository {
     fun rebootDevice()
     fun resetWeldCounter(target: Int)
     fun calibrateAdc(channel: Int, referenceMv: Int)
+    fun setContinuousPulse(enable: Boolean)
+    fun setMosfetHold(enable: Boolean)
     fun requestVersion()
     fun requestParams()
     fun requestPresetList()

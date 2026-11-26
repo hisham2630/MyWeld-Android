@@ -678,6 +678,20 @@ class MyWeldBleManager(
         sendPacket(BleProtocol.encodeCmdCalibrateAdc(channel, referenceMv), label = "ADC calibrated")
     }
 
+    fun setContinuousPulse(enable: Boolean) {
+        sendPacket(
+            BleProtocol.encodeCmdContinuousPulse(enable),
+            label = if (enable) "Continuous pulse ON" else "Continuous pulse OFF",
+        )
+    }
+
+    fun setMosfetHold(enable: Boolean) {
+        sendPacket(
+            BleProtocol.encodeCmdMosfetHold(enable),
+            label = if (enable) "MOSFET hold ON" else "MOSFET hold OFF",
+        )
+    }
+
     fun requestVersion() {
         sendPacket(BleProtocol.encodeVersionRequest(), label = null)
     }

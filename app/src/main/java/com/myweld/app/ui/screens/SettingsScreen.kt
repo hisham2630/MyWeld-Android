@@ -75,6 +75,8 @@ fun SettingsScreen(
     val isDarkMode by viewModel.isDarkMode.collectAsStateWithLifecycle()
     val autoReconnect by viewModel.autoReconnect.collectAsStateWithLifecycle()
     val savedDevices by viewModel.savedDevices.collectAsStateWithLifecycle()
+    val continuousPulseEnabled by viewModel.continuousPulseEnabled.collectAsStateWithLifecycle()
+    val mosfetHoldEnabled by viewModel.mosfetHoldEnabled.collectAsStateWithLifecycle()
 
     var showResetDialog by remember { mutableStateOf(false) }
     var showRebootDialog by remember { mutableStateOf(false) }
@@ -905,6 +907,93 @@ fun SettingsScreen(
                         ) {
                             Text("Calibrate")
                         }
+                    },
+                )
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            // =============================================================
+            // Pulse / MOSFET Diagnostics (debug builds only)
+            // =============================================================
+            SectionHeader("Pulse Diagnostics")
+
+            SettingsCard {
+                Surface(
+                    color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.45f),
+                    shape = RoundedCornerShape(8.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                ) {
+                    Text(
+                        text = "Hardware diagnosis only. Continuous pulse fires the live P1/T/P2/P3/P4 settings. MOSFET hold latches the driver GPIO ON. Both stop on disconnect.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onErrorContainer,
+                        modifier = Modifier.padding(12.dp),
+                    )
+                }
+
+                SettingsRow(
+                    icon = {
+                        Icon(
+                            imageVector = Icons.Filled.Warning,
+                            contentDescription = "Continuous pulse",
+                            tint = if (continuousPulseEnabled) {
+                                MaterialTheme.colorScheme.error
+                            } else {
+                                MaterialTheme.colorScheme.primary
+                            },
+                        )
+                    },
+                    title = "Continuous Pulse",
+                    subtitle = "Repeat set pulses  P1=${"%.0f".format(status.p1Ms)}" +
+                        (if (status.tMs > 0f) " T=${"%.0f".format(status.tMs)}" else "") +
+                        (if (status.p2Ms > 0f) " P2=${"%.0f".format(status.p2Ms)}" else "") +
+                        (if (status.p3Ms > 0f) " P3=${"%.0f".format(status.p3Ms)}" else "") +
+                        (if (status.p4Ms > 0f) " P4=${"%.0f".format(status.p4Ms)}" else "") +
+                        " ms",
+                    trailing = {
+                        Switch(
+                            checked = continuousPulseEnabled,
+                            onCheckedChange = { viewModel.setContinuousPulse(it) },
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = MaterialTheme.colorScheme.error,
+                                checkedTrackColor = MaterialTheme.colorScheme.error.copy(alpha = 0.5f),
+                            ),
+                        )
+                    },
+                )
+
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                SettingsRow(
+                    icon = {
+                        Icon(
+                            imageVector = Icons.Filled.Build,
+                            contentDescription = "MOSFET hold",
+                            tint = if (mosfetHoldEnabled) {
+                                MaterialTheme.colorScheme.error
+                            } else {
+                                MaterialTheme.colorScheme.primary
+                            },
+                        )
+                    },
+                    title = "MOSFET Driver Hold",
+                    subtitle = if (mosfetHoldEnabled) {
+                        "PIN_OUTPUT latched HIGH — charger disabled"
+                    } else {
+                        "Hold MOSFET driver GPIO ON for probing"
+                    },
+                    trailing = {
+                        Switch(
+                            checked = mosfetHoldEnabled,
+                            onCheckedChange = { viewModel.setMosfetHold(it) },
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = MaterialTheme.colorScheme.error,
+                                checkedTrackColor = MaterialTheme.colorScheme.error.copy(alpha = 0.5f),
+                            ),
+                        )
                     },
                 )
             }
